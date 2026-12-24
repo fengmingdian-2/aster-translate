@@ -6,7 +6,9 @@
 
 Aster translates English research papers into Simplified Chinese PDFs while aiming to preserve columns, figures, tables and pagination. Set terminology before you start, ask questions as the translation progresses, and compare drafts with the original. If you need to stop, you can resume from a saved checkpoint. The workbench interface is in Chinese.
 
-![Aster Translate workbench with model settings, PDF selection, translation instructions and progress](https://raw.githubusercontent.com/fengmingdian-2/aster-translate/main/docs/workbench.png)
+[![Aster Translate workbench with model settings, PDF selection, translation instructions and progress](https://cdn.jsdelivr.net/gh/fengmingdian-2/aster-translate@3b6c0c2f2e808659db7935ca79b2bc12659e06d4/docs/workbench.png)](docs/workbench.png)
+
+[View the original screenshot on GitHub](https://github.com/fengmingdian-2/aster-translate/blob/main/docs/workbench.png)
 
 ## Start the workbench
 

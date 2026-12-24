@@ -6,7 +6,9 @@
 
 Aster 把英文论文翻译成简体中文 PDF，尽量保留原来的分栏、图表和页码。你可以先约定术语，翻译到一半时提问，拿到样稿后再对照原文。遇到中断，可以从已保存的进度继续。
 
-![Aster 翻译工作台：设置模型、选择 PDF、填写翻译要求和查看进度](https://raw.githubusercontent.com/fengmingdian-2/aster-translate/main/docs/workbench.png)
+[![Aster 翻译工作台：设置模型、选择 PDF、填写翻译要求和查看进度](https://cdn.jsdelivr.net/gh/fengmingdian-2/aster-translate@3b6c0c2f2e808659db7935ca79b2bc12659e06d4/docs/workbench.png)](docs/workbench.png)
+
+[在 GitHub 查看工作台原图](https://github.com/fengmingdian-2/aster-translate/blob/main/docs/workbench.png)
 
 ## 启动工作台
 
