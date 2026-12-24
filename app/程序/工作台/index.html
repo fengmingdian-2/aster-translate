@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="same-origin">
+  <meta name="color-scheme" content="light">
+  <title>Aster 翻译 · Aster Translate</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell bar">
+      <div class="brand">
+        <svg aria-hidden="true" width="38" height="38" viewBox="0 0 40 40" fill="none">
+          <rect x="1" y="1" width="38" height="38" rx="10" fill="currentColor"/>
+          <path d="M8 11c4 0 8 1 12 4 4-3 8-4 12-4v17c-4 0-8 1-12 4-4-3-8-4-12-4z" stroke="white" stroke-width="1.7" stroke-linejoin="round"/>
+          <path d="M20 15v16m-8-15 4 1.5M12 20l4 1.5m8 .5 4-1.5" stroke="white" stroke-width="1.65" stroke-linecap="round"/>
+          <path d="M28 3.5c.8 5 1.5 5.7 6.5 6.5-5 .8-5.7 1.5-6.5 6.5-.8-5-1.5-5.7-6.5-6.5 5-.8 5.7-1.5 6.5-6.5Z" fill="#ffcd82" stroke="currentColor" stroke-width="1.2"/>
+        </svg>
+        <h1>Aster 翻译</h1><span class="brand-sub" lang="en">Aster Translate</span>
+      </div>
+      <div class="server"><span id="connection" role="status" data-tone="muted">正在连接本机服务</span>
+        <button id="shutdown" class="plain" type="button" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v9m-5-6a8.5 8.5 0 1 0 10 0"/></svg>关闭服务</button>
+      </div>
+    </div>
+  </header>
+  <main class="shell">
+    <noscript>请在浏览器中启用 JavaScript，再通过本机启动器打开工作台。</noscript>
+    <div id="notice" class="notice" role="alert" hidden></div>
+    <div class="desk">
+      <aside aria-labelledby="setupTitle" class="setup">
+        <h2 id="setupTitle"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2.3"/><circle cx="15" cy="17" r="2.3"/></svg>模型连接</h2>
+        <fieldset id="settings" disabled>
+          <label for="base">API 地址</label>
+          <input id="base" type="url" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="https://…/v1" dir="ltr">
+          <label for="protocol">接口协议</label>
+          <select id="protocol"><option value="responses" selected>Responses</option><option value="chat">Chat Completions</option></select>
+          <label for="key">API Key</label>
+          <div class="key-field"><input id="key" type="password" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="粘贴服务商提供的密钥" dir="ltr" aria-describedby="keyHint">
+            <button id="reveal" type="button" class="eye" aria-label="显示密钥" title="显示密钥" aria-pressed="false"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button>
+          </div>
+          <p id="keyHint" class="hint">本页不保存密钥。更换地址会清空密钥。</p>
+          <label for="model">模型名称</label>
+          <div class="model-field"><input id="model" type="text" list="models" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="输入或选择模型" dir="ltr">
+            <datalist id="models"></datalist>
+            <button id="loadModels" type="button">读取列表</button>
+          </div>
+          <p id="modelMessage" class="hint" role="status">可直接填写。读取列表会用密钥访问上方地址。</p>
+        </fieldset>
+        <div class="guide">
+          <h3>开始前</h3>
+          <p>请选择支持图片和工具调用的模型，以便核对图表与排版。</p>
+          <p>模型会多次调用服务，费用以服务商账单为准。停止后，已发出的请求仍可能计费。</p>
+          <p>每次选择一份 PDF，最多 128 MiB、500 页。作业保留在本机，关闭服务不会删除。</p>
+        </div>
+      </aside>
+      <article class="workspace" aria-labelledby="taskTitle">
+        <div class="section-bar"><h2 id="taskTitle">翻译 PDF</h2><span id="phase" role="status" data-tone="muted">连接中</span></div>
+        <div id="setupDoc">
+          <details id="historyBox"><summary>历史任务 · 断点续译</summary>
+            <p class="hint">选择任务后不会自动启动。继续时另建会话，保留旧作业；不重放中断的请求。</p><div id="historyList"></div>
+          </details>
+          <div id="resumeCard" hidden><strong id="resumeName"></strong><p id="resumeInfo"></p><button type="button" id="fresh">取消续译 · 选择新文件</button></div>
+          <input type="file" id="pdf" accept=".pdf,application/pdf" hidden>
+          <button type="button" id="drop" aria-describedby="pdfHint" disabled>
+            <svg class="papers" width="78" height="80" aria-hidden="true" viewBox="0 0 80 80" fill="none">
+              <path d="M18 15 54 8l12 54-36 8z" fill="#e2eee9" stroke="#99b6aa" stroke-width="1.3"/>
+              <path d="M18 12h30l12 12v43H18z" fill="#fff" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/>
+              <path d="M48 12v13h12M25 21h14M25 28h11M25 34h25M25 39h25M25 44h10m-10 7h12m-12 5h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="57" cy="57" r="14" fill="currentColor"/><path d="M57 50v14m-7-7h14" stroke="white" stroke-width="2.1" stroke-linecap="round"/>
+            </svg>
+            <span class="drop-copy"><strong id="filename">选择 PDF <span>或拖放到这里</span></strong><small id="pdfHint">英文原件 → 简体中文 PDF · 保留原版式</small></span>
+            <span class="choose" id="choose">浏览文件</span>
+          </button>
+          <p id="fileIssue" class="notice" role="alert" hidden></p>
+          <div class="briefing">
+            <div class="conversation-heading"><label for="styleText">开始前，告诉翻译员你的要求 <small>选填</small></label><small id="styleCount">0 / 1000</small></div>
+            <textarea id="styleText" rows="3" maxlength="1000" autocomplete="off" aria-describedby="styleHint" placeholder="例如：用自然流畅的中文，专业术语第一次出现时附上英文原词。"></textarea>
+            <p id="styleHint" class="hint">点击“开始翻译”或“继续翻译”时一起发送。翻译过程中还可以直接提问或补充要求。</p>
+          </div>
+          <p class="authorize"><span>开始后，论文文字和页面图会按需发送至 <bdi id="destination">你选择的模型服务</bdi>，可能产生费用。</span></p>
+        </div>
+        <div id="activeDoc" hidden><strong id="activeFile"></strong><p id="activeModel" class="muted"></p></div>
+        <div class="actions">
+          <button class="primary" id="start" type="button" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor" stroke-width="1.2"/></svg><span id="startText">开始翻译</span></button>
+          <button id="stop" type="button" disabled><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></svg>停止</button>
+          <button id="openOutput" type="button" disabled>打开输出目录</button>
+          <a id="markdown" class="link-button" aria-disabled="true" download="已保存译文.md" title="导出已保存的文本，可能含未完成的段落，不是最终排版稿">导出译文 .md</a>
+          <span id="readOnly" hidden>桌面任务 · 只读</span>
+        </div>
+        <p id="actionNote" class="hint" role="status"></p>
+        <div id="proofLinks" class="proof-links" role="group" aria-label="本次排版样稿与同版图签" hidden></div>
+        <section id="talk" aria-labelledby="talkTitle" hidden>
+          <div class="conversation-heading"><h2 id="talkTitle">与翻译员对话</h2><small id="talkStatus" role="status"></small></div>
+          <p id="chatEmpty" class="hint">想问什么都可以直接发给翻译员。回复会显示在这里。</p>
+          <div id="messages" role="log" aria-label="对话记录" aria-live="polite" aria-relevant="additions text" tabindex="0"></div>
+          <button id="chatLatest" class="plain" type="button" hidden>查看最新消息 ↓</button>
+          <div id="compose"><textarea id="say" rows="3" maxlength="1000" autocomplete="off" aria-label="给翻译员的消息" aria-describedby="talkHint" placeholder="输入问题或新的要求，例如：第三页的这个术语为什么这样翻译？"></textarea><button id="sendNote" class="primary" type="button" disabled>发送</button></div>
+          <p id="talkHint" class="hint">按 Ctrl + Enter 发送，Enter 换行。消息随下一轮请求转交，可能增加用量；转交不代表已读。请勿发送密钥。</p>
+          <p id="chatFeedback" class="hint" role="status" hidden></p>
+        </section>
+        <div class="hint" id="folderInfo" hidden>
+          <strong id="outputLabel"></strong> · <button id="openJobs" class="plain" type="button">全部本机作业</button>
+          <div id="outputPath" dir="ltr"></div>
+        </div>
+        <div id="result" hidden>
+          <div class="result-copy"><strong id="resultTitle"></strong><p id="resultText"></p><p id="versions" class="hint"></p></div>
+          <div class="result-actions"><a id="download" class="primary" download hidden>下载 PDF</a><a id="notes" class="notes" target="_blank" rel="noopener noreferrer" hidden>查看说明</a></div>
+        </div>
+        <p id="saveMessage" class="hint" role="status" hidden></p>
+        <section class="record" aria-labelledby="recordTitle">
+          <div class="section-bar"><h2 id="recordTitle">翻译进度</h2><span id="originLabel" class="muted"></span></div>
+          <div class="numbers" aria-label="服务商已报告用量">
+            <span>请求 <b id="turns">—</b> 次</span>
+            <span>输入 <b id="input">—</b></span>
+            <span>输出 <b id="output">—</b></span>
+            <span title="仅统计服务商提供缓存数的请求">缓存命中 <b id="cached">—</b><b id="rate"></b></span>
+            <small>Token</small>
+          </div>
+          <div id="latestAction" role="status" hidden></div>
+          <div id="recent" hidden></div>
+          <div id="emptyLog"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 9h6m-6 4h6m-6 4h3"/></svg><span id="emptyText">开始后，这里会显示页码、保存进度和用量。</span></div>
+          <ol id="log" aria-label="最近操作，按时间排序" tabindex="0" hidden></ol>
+          <button class="plain" id="latest" type="button" hidden>回到最新记录 ↓</button>
+        </section>
+      </article>
+    </div>
+  </main>
+</body>
+</html>

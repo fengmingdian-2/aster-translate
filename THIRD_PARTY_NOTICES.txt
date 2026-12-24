@@ -1,0 +1,56 @@
+OnePagent: https://github.com/sligter/OnePagent ，d73a90c1f402e7823ba971238335bf54b80cce88。
+Copyright (c) OnePagent contributors
+Marked 11.1.1: https://github.com/markedjs/marked
+Copyright (c) 2011-2023, Christopher Jeffrey
+
+MIT License
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+源码与适用范围 / Source and scope
+--------------------------------
+Aster Translate: AGPL-3.0-only (see LICENSE).
+Source: https://github.com/fengmingdian-2/aster-translate
+The extracted source for the bundled paper-layout-zh skill is in skill-src/.
+The MIT terms above cover the bundled OnePagent and Marked components, not
+the separate runtime libraries or fonts described below.
+OnePagent source: https://github.com/sligter/OnePagent/tree/d73a90c1f402e7823ba971238335bf54b80cce88
+Marked source: https://github.com/markedjs/marked/tree/v11.1.1
+
+另行安装的 Python 依赖 / Separately installed Python dependencies
+----------------------------------------------------------------
+下列库由用户另行安装，不随本包分发。请核对所用版本的许可和第三方声明。
+These libraries are not bundled. Consult the license and notices shipped
+with the specific versions you install or redistribute.
+
+PyMuPDF / MuPDF — Artifex Software, Inc.
+可按 GNU AGPL 第 3 版使用，或向 Artifex 取得商业许可。分发或通过网络
+提供修改版本时，请核对适用的源码提供义务。本包不授予商业许可。
+Available under the GNU Affero General Public License v3 (AGPL-3.0) or a
+commercial license from Artifex. Check applicable source obligations when
+redistributing or offering a modified version over a network. No commercial
+license is granted by this package.
+PyMuPDF source: https://github.com/pymupdf/PyMuPDF
+MuPDF source: https://github.com/ArtifexSoftware/mupdf
+Licensing: https://artifex.com/licensing/
+AGPL v3: https://www.gnu.org/licenses/agpl-3.0.html
+
+Pillow (PIL fork) — Python Imaging Library and Pillow contributors.
+遵循所装版本的 Pillow/PIL 许可；二进制发行包中的图像编解码库可能另有许可。
+Pillow uses a permissive PIL-derived license (MIT-CMU in current versions;
+older releases may identify it as HPND). Bundled codecs in Python wheels
+may have additional terms. See the installed version's LICENSE and notices.
+Source: https://github.com/python-pillow/Pillow
+License: https://github.com/python-pillow/Pillow/blob/main/LICENSE
+
+字体与输出文档 / Fonts and output documents
+------------------------------------------
+本包不分发独立字体文件。排版可能将本机字体、自选字体或 PDF 库提供的
+后备字体嵌入输出 PDF（完整字体或子集）。安装字体并不当然允许嵌入或
+再分发。共享、印刷或商用前，请核查字体许可、嵌入限制及原文档使用权。
+No standalone font files are distributed here. Generated PDFs may embed
+fonts or subsets from the system, a user-specified file or a PDF library's
+fallback resources. Installation alone does not grant embedding or
+redistribution rights. Check font licenses, embedding restrictions and
+rights to the source document before sharing, printing or commercial use.

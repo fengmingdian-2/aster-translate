@@ -1,0 +1,44 @@
+# Local credentials, settings and private documents
+.env
+.env.*
+.npmrc
+*.pem
+*.key
+*密钥*
+*凭据*
+secrets.*
+credentials.*
+config.json
+config.local.*
+*.pdf
+*.jsonl
+*.log
+jobs/
+本机作业/
+作业-*/
+*.har
+*.pma
+aster-headless-*/
+isolated-*/
+Crashpad/
+User Data/
+
+# Development, packaging and OS artifacts
+node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
+*.tgz
+*.zip
+!/app/运行素材/skills/paper-layout-zh-v1.0.zip
+/dist/
+/build/
