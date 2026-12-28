@@ -118,6 +118,9 @@ textarea{display:block;resize:vertical;width:100%;min-width:0;border:1px solid #
 .numbers{display:flex;gap:6px 20px;flex-wrap:wrap;margin:15px 0 10px;background:#f3f6f4;padding:10px 14px;border-radius:8px;font-size:13px;color:var(--muted)}
 .numbers b{color:var(--ink);font:600 14px/1.4 var(--mono);font-variant-numeric:tabular-nums}
 .numbers small{margin-left:auto;font-size:12px}
+#cacheDetails{margin:0 0 12px;color:var(--muted);font-size:13px}
+#cacheDetails summary{color:var(--green);cursor:pointer}
+#cacheRows{list-style:none;padding:4px 0;font-variant-numeric:tabular-nums;line-height:1.8;max-height:165px;overflow:auto}
 #rate{color:var(--green);margin-left:5px}
 #emptyLog{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:9px;min-height:168px;color:#69817b;font-size:14px}
 #emptyLog .icon{width:29px;height:29px;stroke-width:1.3}

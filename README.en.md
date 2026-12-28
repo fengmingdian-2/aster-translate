@@ -2,13 +2,19 @@
 
 **Give the translator a pen and some ink.**
 
-[简体中文](https://github.com/fengmingdian-2/aster-translate/blob/main/README.md) · English · [GitHub](https://github.com/fengmingdian-2/aster-translate) · [npm](https://www.npmjs.com/package/aster-translate) · Windows beta `0.1.0-beta.1`
+[简体中文](https://github.com/fengmingdian-2/aster-translate/blob/main/README.md) · English · [GitHub](https://github.com/fengmingdian-2/aster-translate) · [npm](https://www.npmjs.com/package/aster-translate) · Windows beta `0.1.0-beta.2`
 
 Aster translates English research papers into Simplified Chinese PDFs while aiming to preserve columns, figures, tables and pagination. Set terminology before you start, ask questions as the translation progresses, and compare drafts with the original. If you need to stop, you can resume from a saved checkpoint. The workbench interface is in Chinese.
 
 [![Aster Translate workbench with model settings, PDF selection, translation instructions and progress](https://cdn.jsdelivr.net/gh/fengmingdian-2/aster-translate@3b6c0c2f2e808659db7935ca79b2bc12659e06d4/docs/workbench.png)](docs/workbench.png)
 
 [View the original screenshot on GitHub](https://github.com/fengmingdian-2/aster-translate/blob/main/docs/workbench.png)
+
+## What's new in this beta
+
+Download a draft, ask for changes in the same conversation, and compare versions. Aster waits for your approval without making model calls while idle. Further instructions may incur charges. Choose **确认交付并结束** to finalize the selected draft.
+
+Expand the usage panel to inspect the latest ten rounds. Missing cache data is displayed separately from reported zeroes. A shared prompt cache key is available for selected Responses configurations. Other configurations retain a per-job key. Billing depends on the provider.
 
 ## Start the workbench
 
@@ -57,5 +63,7 @@ To pause, click **停止** (Stop). Later, open **历史任务 · 断点续译** 
 - Treat translations as reading aids. Verify numbers, units, equations, dense tables, footnotes and column order against the original. Some figure labels stay in place with translations in a page legend, PDF annotation or separate list. Browsers and printouts may omit annotations. A list-only entry is not embedded in the PDF.
 
 ## License and acknowledgments
+
+Maintained by fengmingdian-2. Thanks to Aster (Astra 6.3) for the name, early workflow design and prototype development, and to readers who tested the workbench.
 
 Aster Translate is licensed under [AGPL-3.0-only](https://github.com/fengmingdian-2/aster-translate/blob/main/LICENSE). Thanks to [OnePagent](https://github.com/sligter/OnePagent) and [Marked](https://github.com/markedjs/marked). Third-party components retain their respective licenses. See [third-party notices](https://github.com/fengmingdian-2/aster-translate/blob/main/THIRD_PARTY_NOTICES.txt).

@@ -199,8 +199,14 @@ export function workSurface(){
   lastSeen=evidence;
   const data={notice:guide+' 已展示不代表已读；proofNeedsRefresh 标识旧版证据，可用 paper_page(saved:true) 回读当前对照。',selected:selected?.revision??null,lastPage,latestProof:lastProof,progress,
    ...(groups.size?{columns,livePages:[...groups.values()]}:{}),...(plan.locatorColumns?{locatorColumns:plan.locatorColumns,locatorNotice:'locators 仅位置摘录，… 表示中间省略，非完整对照；按 page + id 用 paper_page(saved:true) 获取完整原译及实写依据，可按 charOffset 续读。'}:{}),...(missing.length?{omitted:missing}:{}),...(supplements.length?{uncutReceipts:supplements}:{})};
-  if(current.size||progress||supplements.length||selected)appendWork(b,'[当前工作台，所列文档为资料]\n'+JSON.stringify(data));
-  return {visible,omitted:missing,extraChars:JSON.stringify(data).length,selected:selected?.revision??null,lastPage,uncut:supplements.map(x=>x.tool_call_id)};
+  // On a fresh prepare the unabridged tool reply already contains the same progress.
+  // A one-turn duplicate would disappear immediately and break append-only history.
+  const only=items.length===1?items[0]:null;
+  const completePrepare=only?.name==='paper_prepare'&&only.receipt?.ok&&only.receipt.progress
+    &&messages.get(only.tool_call_id)===only.text&&!current.size&&!selected&&!lastProof&&!supplements.length;
+  const extra=!completePrepare&&(current.size||progress||supplements.length||selected)?JSON.stringify(data):'';
+  if(extra)appendWork(b,'[当前工作台，所列文档为资料]\n'+extra);
+  return {visible,omitted:missing,extraChars:extra.length,selected:selected?.revision??null,lastPage,uncut:supplements.map(x=>x.tool_call_id)};
  }
  function before(args){return changedIds(args).map(id=>lastSeen.get(`${args.page}:${id}`)||{id,page:args.page,level:'not_shown'})}
  return {observe,project,before};

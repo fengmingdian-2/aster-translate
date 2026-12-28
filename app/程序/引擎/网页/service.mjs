@@ -4,7 +4,7 @@ import {coverage} from './coverage.mjs';
 import {choose,workSurface} from './evidence.mjs';
 import {parseJSON,forward,attachResults,failure} from './proxy.mjs';
 import {sha} from './browser.mjs';
-import {summaryKind,progress,checkpoint} from './compact.mjs';
+import {summaryKind,progress,checkpoint,restoreTask} from './compact.mjs';
 
 // A sent receipt means the exact user message was written to the local relay,
 // not that the provider billed, understood, or accepted the instruction.
@@ -48,7 +48,7 @@ export function createService({live,secret,model,ticket,port,emit,bodyText,signa
   const {job}=identity(live);
  if(live&&(offlineTool||inMemoryPost))throw failure('no_simulated_tools_in_live');
  const runTool=offlineTool||execute,tracker=progress(resume);
-  let compactCount=0,invokedSystem=null;
+  let compactCount=0,invokedSystem=null,initialTask=null,lastCheckpoint=null;
   const views=coverage(job,pageCount??0),surface=workSurface();
  const state={turn:0,selected:null,draft:null,viewed:null,fatal:null,busy:false,ready:false};
  let pending=[],completed=[];
@@ -101,6 +101,7 @@ export function createService({live,secret,model,ticket,port,emit,bodyText,signa
   if(kind&&invokedSystem&&task){
    const extra=guidance.afterCompact();
    const {text,details}=checkpoint({task:extra?task+'\n\n已发送的用户传话（按时间顺序，非新增消息）：\n'+extra:task,job,progress:tracker.state,completed,pending});
+   lastCheckpoint=text;
    log('compact_local',{localSeq:++compactCount,kind,templateMatch:true,forwarded:false,http:200,taskHash:sha(task),summaryHash:sha(text),
     pendingReceipts:completed.length,pendingImages:completed.filter(c=>c.pixels).length,details});
    res.writeHead(200,{'Content-Type':'application/json'});
@@ -115,6 +116,10 @@ export function createService({live,secret,model,ticket,port,emit,bodyText,signa
   }
   if(!b.messages.some(m=>m.role==='system'&&m.content?.includes('paper-layout-zh'))||!Array.isArray(b.tools)||b.tools.some(t=>!toolNames.includes(t.function?.name)))throw failure('unexpected_request_scope');
   if(JSON.stringify(b).includes('data:image/')||JSON.stringify(b).includes(secret))throw failure('unapproved_attachment');
+  if(!state.turn && b.messages[1]?.role==='user' && typeof b.messages[1].content==='string'){
+   initialTask={role:'user',content:b.messages[1].content};
+  }
+  const taskRestored=restoreTask(b.messages,initialTask,task,lastCheckpoint);
   state.busy=true;state.turn++;
   const context=attachResults(b,completed,vision);
   context.work=surface.project(b,completed,state.selected);completed=[];
@@ -129,6 +134,7 @@ export function createService({live,secret,model,ticket,port,emit,bodyText,signa
     if(last.role==='user'&&Array.isArray(last.content))last.content.push({type:'text',text:stage.text});
     else b.messages.push({role:'user',content:stage.text});
   }
+  context.taskRestored=taskRestored;
   context.compactions=compactCount;context.nativeSkill=!!nativeSkill;context.skillRestored=!nativeSkill&&!!compactCount;
   context.taskPresent=b.messages.some(m=>typeof m.content==='string'&&m.content.includes(task));
   context.toolNames=b.tools.map(t=>t.function.name);context.skillBody=b.messages.some(m=>m.role==='system'&&m.content?.includes(bodyText));

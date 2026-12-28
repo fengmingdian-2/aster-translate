@@ -6,6 +6,7 @@
   const count = n => Number.isFinite(n) ? n.toLocaleString('zh-CN') : '—';
   const phases = {
     idle: ['待开始','muted'], preparing: ['正在准备','busy'], running: ['翻译中','busy'],
+    reviewing: ['等你复核','warn'], confirming: ['正在交付','busy'],
     stopping: ['正在停止','warn'], completed: ['已完成','ok'], failed: ['运行出错','error'],
     stopped: ['已停止','warn'], review: ['待复核','warn'], draft: ['未确认样稿','warn']
   };
@@ -16,10 +17,10 @@
   let timer, pollVersion = 0, lastLog = '', lastId, stopId = null, opening = null, loading = false;
   let lastBase = $('base').value;
   let resumed=null, sending=false,previousChat='';
-  const active = () => Boolean(state.active || ['preparing','running','stopping'].includes(state.phase));
+  const active = () => Boolean(state.active || ['preparing','running','reviewing','confirming','stopping'].includes(state.phase));
   const external = () => Boolean(state.external && active());
   const ready = () => online && !closed && !pending && !opening && !active() && !loading && !saving;
-  const canTalk = () => online && !closed && !pending && !opening && state.phase==='running' && state.canChat!==false && !external() && !!state.id && stopId!==state.id;
+  const canTalk = () => online && !closed && !pending && !opening && ['running','reviewing'].includes(state.phase) && state.canChat!==false && !external() && !!state.id && stopId!==state.id;
   const styleCount = () => text('styleCount',`${Array.from($('styleText').value).length} / 1000`);
   const nearChatEnd = () => {const box=$('messages');return box.scrollHeight-box.scrollTop-box.clientHeight<28};
   function scrollChat(){const box=$('messages');box.scrollTop=box.scrollHeight;show('chatLatest',false)}
@@ -65,11 +66,23 @@
     show('talk',talking||hasChat||(!ro&&running));show('compose',talking);show('talkHint',talking);
     show('chatEmpty',talking&&!hasChat);show('messages',hasChat);
     text('talkTitle',running?'与翻译员对话':'本次对话记录');
-    text('talkStatus',closed?'服务已关闭':!online?'连接中断':talking?'翻译中 · 可以随时提问':state.phase==='preparing'?'翻译开始后可以提问':running?'正在结束':'对话已结束');
+    const reviewing=state.phase==='reviewing'&&online&&!closed&&!ro&&stopId!==state.id;
+    text('talkStatus',closed?'服务已关闭':!online?'连接中断':reviewing?'等你复核 · 可以继续修改':talking?'翻译中 · 可以随时提问':state.phase==='preparing'?'翻译开始后可以提问':running?'正在结束':'对话已结束');
+    const reviewVersion=Number.isSafeInteger(state.reviewVersion)&&state.versions?.includes(state.reviewVersion);
+    show('reviewActions',Boolean(reviewing&&reviewVersion));
+    show('reviewHelp',reviewing);
+    text('reviewHelp',reviewVersion?'可以先下载样稿，再在下方发送修改要求。等待你的决定期间不会请求模型。':'可以在下方补充要求。等待你的消息期间不会请求模型。');
+    show('reviewPdf',Boolean(reviewing&&reviewVersion));
+    if(reviewing&&reviewVersion){
+      $('reviewPdf').href=`./proof?id=${encodeURIComponent(state.id)}&v=${state.reviewVersion}`;
+      text('reviewPdf',`下载待复核稿 v${state.reviewVersion}`);
+    }else $('reviewPdf').removeAttribute('href');
+    show('confirmReview',Boolean(reviewing&&reviewVersion));
+    $('confirmReview').disabled=!reviewing||!state.canConfirmReview||sending||Boolean(pending);
     text('sendNote',sending?'发送中…':'发送');
     $('sendNote').disabled=sending||!talking||!$('say').value.trim();
     $('start').disabled = !enabled || !!validate(true);
-    $('stop').disabled = !online || !running || ro || !state.id || state.phase === 'stopping' || !!pending || stopId === state.id;
+    $('stop').disabled = !online || !running || ro || !state.id || ['stopping','confirming'].includes(state.phase) || !!pending || stopId === state.id;
     const canOpen=Boolean(online&&!closed&&state.outputPath&&!opening);
     $('openOutput').disabled=$('openJobs').disabled=!canOpen;
     $('openOutput').title=state.outputPath||'新功能需重启本机工作台，当前任务不受影响';
@@ -81,6 +94,8 @@
     show('setupDoc', !running && !opening); show('activeDoc',running || !!opening);
     text('startText',pending==='start' || opening?'正在提交…':resumed?'继续翻译':'开始翻译');
     const target=baseURL();
+    show('cacheOptions', ['https://cnmoai.com','https://cnmoai.com/v1'].includes(target)
+      && $('protocol').value==='responses' && ['gpt-6.2-sol','gpt-6.3-astra'].includes($('model').value.trim()));
     text('destination',target ? target+(new URL(target).pathname==='/'?'/v1':'')+($('protocol').value==='responses'?'/responses':'/chat/completions') : '你选择的模型服务');
     if (closed) describe('actionNote','本机服务已关闭。再次使用请重新打开启动器。');
     else if (!online) describe('actionNote','待本机服务连接后可操作。');
@@ -162,6 +177,27 @@
     log.replaceChildren(batch);
     if(follow)scrollEnd();else{log.scrollTop=top;show('latest',!!list.length&&!atEnd())}
   }
+  let cacheStamp='';
+  function renderCache(hasTask) {
+    const c=state.cacheLast;
+    text('cacheMiss',hasTask?count(state.cacheMiss):'—');
+    show('cacheDetails',Boolean(hasTask&&c));
+    if(!hasTask||!c)return;
+    const stamp=JSON.stringify([state.id,state.responses,c]);
+    if(cacheStamp===stamp)return;
+    cacheStamp=stamp;
+    const summary=c.read==null?'供应商未报告缓存':c.read===0?'缓存读取为 0':`读取 ${count(c.read)} / ${count(c.total)}`;
+    text('cacheSummary',`上轮${summary} · 已报告 ${state.cacheReported}/${state.responses} 轮 · 查看明细`);
+    const same=c.previous>0?`与上轮开头相同的消息共 ${c.same} 项，${c.change}。`:'';
+    const mode=c.shared?'复用固定指令与工具的缓存键':'每篇独立缓存键';
+    const written=c.write==null?'未报告':count(c.write);
+    text('cacheInfo',`${mode}。上轮缓存写入 ${written}。${same}比例只统计报告了缓存的请求。相同消息数无法推算实际计费。`);
+    const rows=document.createDocumentFragment();
+    for(const e of (state.entries||[]).filter(e=>e.kind==='usage').slice(-10).reverse()){
+      const row=document.createElement('li');row.textContent=`第 ${e.turn} 轮 · ${e.text}`;rows.append(row);
+    }
+    $('cacheRows').replaceChildren(rows);
+  }
   function render() {
     const p=state.phase, [label,tone]=phases[p]||['状态未知','warn'];
     text('connection',closed?'服务已关闭':online?'本机服务在线':'连接中断');
@@ -183,6 +219,7 @@
     text('originLabel',!hasTask?'':active()?`本次任务 · ${state.model||''}`:'上次任务');
     for(const k of ['turns','input','output','cached'])text(k,hasTask?count(state[k]):'—');
     text('rate',hasTask&&Number.isFinite(state.cacheRate)?state.cacheRate.toFixed(1)+'%':'');
+    renderCache(hasTask);
     const save=state.lastSave;
     const latest=save?.saved>0?`最近保存 · 第 ${save.page} 页，${save.saved} 项${save.revised>0?'，修改 '+save.revised+' 项':''}${save.revision?' · r'+save.revision:''}`:'';
     const line=[latest,active()?versions.join(' · '):''].filter(Boolean).join('　');
@@ -316,7 +353,8 @@
     if(old&&!confirm(`继续 ${old.name}，从保存 r${old.revision} 开始？\n将向 ${baseURL()} 发送原文与已存译文，可能产生新费用。旧任务保留。`))return;
     operate('start',async()=>{
       const base=baseURL(),model=$('model').value.trim(),protocol=$('protocol').value,key=$('key').value.trim();
-      const data=old?await send('resume',{id:old.id,revision:old.revision,base,model,protocol,key,style},30000):await api('start',{method:'POST',headers:{'X-PIT':'1','Content-Type':'application/pdf','X-Base':base,'X-Model':model,'X-Protocol':protocol,'X-Filename':encodeURIComponent(chosen.name),'X-Api-Key':key,'X-Style':encodeURIComponent(style)},body:chosen},120000);
+      const cacheMode=$('cacheMode').value;
+      const data=old?await send('resume',{id:old.id,revision:old.revision,base,model,protocol,key,style,cacheMode},30000):await api('start',{method:'POST',headers:{'X-PIT':'1','Content-Type':'application/pdf','X-Base':base,'X-Model':model,'X-Protocol':protocol,'X-Filename':encodeURIComponent(chosen.name),'X-Api-Key':key,'X-Style':encodeURIComponent(style),'X-Cache-Mode':cacheMode},body:chosen},120000);
       if(!data.ok)throw new Error('未确认启动，请核对当前状态。');
       if(data.id)opening={id:data.id,name:(old||chosen).name};
       clearKey();$('say').value='';finishSelection();
@@ -331,6 +369,12 @@
   $('stop').onclick=()=>{
     if($('stop').disabled||external()||!active())return;
     const id=state.id;operate('stop',async()=>{await send('stop',{id});stopId=id});
+  };
+  $('confirmReview').onclick=()=>{
+    if($('confirmReview').disabled)return;
+    const {id,reviewVersion:version,reviewTurn:turn}=state;
+    if(!confirm(`确认交付 v${version} 并结束这次对话？`))return;
+    operate('confirm',async()=>{await send('confirm-review',{id,version,turn})});
   };
   $('markdown').addEventListener('click',async e=>{
     const href=e.currentTarget.getAttribute('href');

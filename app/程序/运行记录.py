@@ -85,6 +85,7 @@ class Reader:
         self._entries = deque(maxlen=100)
         self._turn = self._answered = self._input = self._output = 0
         self._cache_count = self._cached = self._cache_input = 0
+        self._last_cache = None
         self._current = self._latest = self._selected = self._last_save = None
         self._choice_final = False
         self._last_seq = 0
@@ -114,7 +115,13 @@ class Reader:
             cached = None
         def fmt(n):
             return '未报告' if n is None else f'{n:,}'
-        self._add(e, 'usage', f'输入 {fmt(used)} · 输出 {fmt(output)} · 缓存 {fmt(cached)}')
+        prefix = _obj(e.get('prefix'))
+        reason = {'first':'首轮', 'tools':'工具已变', 'system':'系统提示已变',
+                  'append':'上轮输入已保留', 'history':'后段已更新', 'shorter':'历史已缩短'}.get(prefix.get('change'))
+        self._last_cache = dict(read=cached, total=used, write=_number(u.get('written')),
+                                same=_number(prefix.get('same')), previous=_number(prefix.get('previous')),
+                                change=reason, shared=prefix.get('shared') is True)
+        self._add(e, 'usage', f'输入 {fmt(used)} · 输出 {fmt(output)} · 缓存读取 {fmt(cached)}')
 
     def _result(self, e):
         name = e.get('name')
@@ -271,6 +278,8 @@ class Reader:
                 self._trouble()
             return dict(turns=self._turn, responses=self._answered, input=self._input, output=self._output,
                         cached=self._cached if self._cache_count else None, cacheReported=self._cache_count,
+                        cacheLast=dict(self._last_cache) if self._last_cache else None,
+                        cacheMiss=self._cache_input-self._cached if self._cache_count else None,
                         cacheRate=round(100 * self._cached / self._cache_input, 2) if self._cache_input else None,
                         currentRevision=self._current, latestVersion=self._latest, selectedVersion=self._selected,
                         lastSave=dict(self._last_save) if self._last_save else None,

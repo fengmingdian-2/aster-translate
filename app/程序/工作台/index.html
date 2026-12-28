@@ -48,6 +48,14 @@
             <button id="loadModels" type="button">读取列表</button>
           </div>
           <p id="modelMessage" class="hint" role="status">可直接填写。读取列表会用密钥访问上方地址。</p>
+          <div id="cacheOptions" hidden>
+            <label for="cacheMode">提示缓存</label>
+            <select id="cacheMode">
+              <option value="auto">复用固定指令与工具（推荐）</option>
+              <option value="job">每篇使用独立缓存键</option>
+            </select>
+            <p class="hint">每篇独立建会话。缓存读取量由供应商返回。</p>
+          </div>
         </fieldset>
         <div class="guide">
           <h3>开始前</h3>
@@ -91,6 +99,11 @@
           <span id="readOnly" hidden>桌面任务 · 只读</span>
         </div>
         <p id="actionNote" class="hint" role="status"></p>
+        <div id="reviewActions" class="actions" hidden>
+          <a id="reviewPdf" class="link-button" download hidden>下载待复核稿</a>
+          <button id="confirmReview" type="button" hidden>确认交付并结束</button>
+        </div>
+        <p id="reviewHelp" class="hint" hidden>可以先下载样稿，再在下方发送修改要求。等待你的决定期间不会请求模型。</p>
         <div id="proofLinks" class="proof-links" role="group" aria-label="本次排版样稿与同版图签" hidden></div>
         <section id="talk" aria-labelledby="talkTitle" hidden>
           <div class="conversation-heading"><h2 id="talkTitle">与翻译员对话</h2><small id="talkStatus" role="status"></small></div>
@@ -116,9 +129,15 @@
             <span>请求 <b id="turns">—</b> 次</span>
             <span>输入 <b id="input">—</b></span>
             <span>输出 <b id="output">—</b></span>
-            <span title="仅统计服务商提供缓存数的请求">缓存命中 <b id="cached">—</b><b id="rate"></b></span>
+            <span title="按供应商报告缓存数的请求统计">缓存读取 <b id="cached">—</b> <b id="rate"></b></span>
+            <span title="已报告缓存数的输入量减去读取量">未命中 <b id="cacheMiss">—</b></span>
             <small>Token</small>
           </div>
+          <details id="cacheDetails" hidden>
+            <summary id="cacheSummary"></summary>
+            <p id="cacheInfo" class="hint"></p>
+            <ol id="cacheRows"></ol>
+          </details>
           <div id="latestAction" role="status" hidden></div>
           <div id="recent" hidden></div>
           <div id="emptyLog"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM9 9h6m-6 4h6m-6 4h3"/></svg><span id="emptyText">开始后，这里会显示页码、保存进度和用量。</span></div>

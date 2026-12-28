@@ -1,6 +1,6 @@
 {
   "name": "aster-translate",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "description": "Aster 翻译 · Translate English papers into Simplified Chinese PDFs with layout-aware drafts and checkpoints on Windows.",
   "license": "AGPL-3.0-only",
   "homepage": "https://github.com/fengmingdian-2/aster-translate#readme",

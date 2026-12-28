@@ -15,7 +15,7 @@ engine=runpy.run_path(str(HOME/'engine.py'))
 Reader=runpy.run_path(str(APP/'运行记录.py'))['Reader']
 markdown=runpy.run_path(str(APP/'译文导出.py'))['markdown']
 guard=threading.RLock()
-active={'preparing','running','stopping'}
+active={'preparing','running','reviewing','confirming','stopping'}
 state=dict(id='',phase='idle',message='请选择 PDF。',filename='',model='',protocol='responses',external=False)
 job=reader=out=None
 closing=False
@@ -144,20 +144,30 @@ def conversation():
                 line=stream.readline()
                 if not line.endswith(b'\n'):break
                 chat_pos=stream.tell()
-                if not any(tag in line for tag in (b'guidance_',b'translator_reply',b'"final"')):continue
+                if not any(tag in line for tag in (b'guidance_',b'translator_reply',b'"final"',b'"review_ready"')):continue
                 try:evt=json.loads(line)
                 except ValueError:continue
                 typ=evt.get('event')
                 if typ in ('guidance_sent','guidance_queued','guidance_error','guidance_unsent'):
                     for m in chat:
                         if m.get('id')==evt.get('id') and m['role']=='user':m['status']={'guidance_sent':'已转交中继','guidance_queued':'已排队','guidance_error':'未能排队','guidance_unsent':'未发出（任务结束前未转交）'}[typ]
-                if typ in ('translator_reply','final') and evt.get('text'):
+                if typ=='review_ready' and state['phase'] in ('running','reviewing'):
+                    turn,version=evt.get('turn'),evt.get('version')
+                    if type(turn) is int and turn>0:
+                        version=version if type(version) is int and version>0 else None
+                        if not queued_message():
+                            hint=f'样稿 v{version} 可下载。你可以在本对话中发修改要求。' if version else '暂时没有可交付的 PDF。你可以在本对话中补充要求。'
+                            state.update(phase='reviewing',reviewTurn=turn,reviewVersion=version,message=hint)
+                if typ in ('translator_reply','final','review_ready') and evt.get('text'):
                     text=str(evt['text'])[:8000]
                     if not chat or chat[-1]['text']!=text:chat.append(dict(role='assistant',text=text,status='最终答复' if typ=='final' else '翻译员'))
     if state['phase'] not in active:
         for m in chat:
             if m['role']=='user' and m['status'] in ('已提交','已排队'):m['status']='任务已结束，未确认发出'
     return chat[-100:]
+
+def queued_message():
+    return any(m['role']=='user' and m['status'] in ('已提交','已排队') for m in chat)
 
 def ports_busy():
     for port in (28750,28751):
@@ -216,11 +226,13 @@ def output_folder():
 def status():
     with guard:
         update_external()
+        messages=conversation()
         d=dict(state,active=state['phase'] in active,canMarkdown=bool(job and regular(job/'作业/real/manifest.json') and (job/'作业/real/events').is_dir()),canNotes=bool(job and regular(job/'交付说明.txt')),canDownload=bool(out and regular(out)))
         folder,label=output_folder()
-        d['chat']=[dict(m) for m in conversation()]
-        d['canChat']=not state['external'] and state['phase']=='running'
+        d['chat']=[dict(m) for m in messages]
+        d['canChat']=not state['external'] and state['phase'] in ('running','reviewing')
         versions,figures=version_index(job)
+        d['canConfirmReview']=not state['external'] and state['phase']=='reviewing' and state.get('reviewVersion') in versions and not queued_message()
         proof=versions[0] if versions else None
         d['canDownload']=d['canDownload'] and d.get('deliveryVersion') in versions
         matching=d.get('deliveryVersion') if d.get('deliveryVersion') else proof
@@ -232,7 +244,7 @@ def status():
             except Exception:d['entries']=[dict(time='',turn=0,kind='warning',text='暂时无法读取日志，翻译未受影响。')]
         return d
 
-def work(root,source,secret,base,protocol,model,style,previous,filename,repeat_guard):
+def work(root,source,secret,base,protocol,model,style,previous,filename,repeat_guard,cache_mode):
     global out
     def note(msg):
         with guard:
@@ -243,7 +255,7 @@ def work(root,source,secret,base,protocol,model,style,previous,filename,repeat_g
             if previous:path=previous/'作业/source.pdf'
             else:path=Path(folder)/'input.pdf';path.write_bytes(source)
             del source
-            result=engine['execute'](path,secret,root,note,protocol=protocol,base=base,model=model,style=style,previous=previous,filename=filename,repeat_guard=repeat_guard)
+            result=engine['execute'](path,secret,root,note,protocol=protocol,base=base,model=model,style=style,previous=previous,filename=filename,repeat_guard=repeat_guard,cache_mode=cache_mode,review_wait=True)
             if result:
                 pdf,quality=result;phase='completed' if quality=='checked' else 'review'
                 msg='译稿已保存。' if phase=='completed' else '已保存待复核稿，详见交付说明。'
@@ -260,7 +272,8 @@ def work(root,source,secret,base,protocol,model,style,previous,filename,repeat_g
         except (OSError,ValueError,TypeError,AttributeError):delivery=None
         with guard:out=pdf;state.update(phase=phase,message=msg,deliveryVersion=delivery)
 
-def start(data,filename,base,key,protocol,model,style='',previous=None,repeat_guard=False):
+def start(data,filename,base,key,protocol,model,style='',previous=None,repeat_guard=False,cache_mode='auto'):
+    if cache_mode not in ('auto','job'):raise ValueError('请检查缓存设置。')
     global job,out,reader,chat,chat_pos
     if not re.fullmatch(r'[A-Za-z0-9_.:/+-]{1,180}',model) or protocol not in ('chat','responses'):raise ValueError('请检查模型名和请求模式。')
     if not previous and (not filename.lower().endswith('.pdf') or b'%PDF-' not in data[:1024]):raise ValueError('请选择有效的 PDF 文件。')
@@ -271,8 +284,8 @@ def start(data,filename,base,key,protocol,model,style='',previous=None,repeat_gu
         ticket=time.strftime('作业-%Y%m%d-%H%M%S-')+secrets.token_hex(3)
         ensure_jobs()
         job=JOBS/ticket;reader=Reader(job);out=None;chat=[];chat_pos=0
-        state.update(id=ticket,phase='preparing',external=False,deliveryVersion=None,filename=Path(filename).name[:200],protocol=protocol,model=model,message='正在本机读取论文。')
-        threading.Thread(target=work,args=(job,data,key,base,protocol,model,style,previous,state['filename'],repeat_guard),daemon=False).start()
+        state.update(id=ticket,phase='preparing',external=False,deliveryVersion=None,reviewVersion=None,reviewTurn=None,filename=Path(filename).name[:200],protocol=protocol,model=model,message='正在本机读取论文。')
+        threading.Thread(target=work,args=(job,data,key,base,protocol,model,style,previous,state['filename'],repeat_guard,cache_mode),daemon=False).start()
         return {'ok':True,'id':ticket}
 
 def signal_stop(root):
@@ -340,17 +353,18 @@ class Handler(BaseHTTPRequestHandler):
             if route=='api/start':
                 base=engine['normalize_base'](self.headers.get('X-Base',''));key=self.headers.get('X-Api-Key','')
                 if not re.fullmatch('[!-~]{1,2048}',key):raise ValueError('请填写密钥。')
-                return self.send(start(raw,unquote(self.headers.get('X-Filename','')),base,key,self.headers.get('X-Protocol','responses'),self.headers.get('X-Model',''),message_text(unquote(self.headers.get('X-Style',''))),repeat_guard=self.headers.get('X-Repeat-Guard')=='1'))
+                return self.send(start(raw,unquote(self.headers.get('X-Filename','')),base,key,self.headers.get('X-Protocol','responses'),self.headers.get('X-Model',''),message_text(unquote(self.headers.get('X-Style',''))),repeat_guard=self.headers.get('X-Repeat-Guard')=='1',cache_mode=self.headers.get('X-Cache-Mode','auto')))
             args=json.loads(raw or b'{}')
             if route=='api/resume':
                 previous,info=previous_job(args.get('id'))
                 if not info['canResume'] or info['revision']!=args.get('revision'):raise ValueError('保存点已变化或尚无已保存译文，请刷新列表。')
-                return self.send(start(None,info['name'],engine['normalize_base'](args.get('base','')),args.get('key',''),args.get('protocol','responses'),args.get('model',''),message_text(args.get('style','')),previous,args.get('repeatGuard') is True))
+                return self.send(start(None,info['name'],engine['normalize_base'](args.get('base','')),args.get('key',''),args.get('protocol','responses'),args.get('model',''),message_text(args.get('style','')),previous,args.get('repeatGuard') is True,args.get('cacheMode','auto')))
             if route=='api/history-folder':
                 folder,_=previous_job(args.get('id'));os.startfile(str(folder),'open');return self.send({'ok':True})
             if route=='api/message':
                 with guard:
-                    if not job or args.get('id')!=state['id'] or state['external'] or state['phase']!='running':raise ValueError('当前任务不在翻译中。')
+                    conversation()
+                    if not job or args.get('id')!=state['id'] or state['external'] or state['phase'] not in ('running','reviewing'):raise ValueError('当前任务无法接收修改。')
                     text=message_text(args.get('text'))
                     if not text:raise ValueError('请填写要发送的消息。')
                     box=job/'传话';box.mkdir(exist_ok=True)
@@ -359,7 +373,26 @@ class Handler(BaseHTTPRequestHandler):
                     item=dict(id=n,text=text,kind='message')
                     with tmp.open('x',encoding='utf8') as f:json.dump(item,f,ensure_ascii=False)
                     tmp.rename(box/f'{n:06}.json');chat.append(dict(**item,role='user',status='已提交'))
+                    if state['phase']=='reviewing':
+                        state.update(phase='running',message='已收到修改要求，正在同一对话中继续。')
                 return self.send({'ok':True,'id':n})
+            if route=='api/confirm-review':
+                with guard:
+                    conversation()
+                    turn,version=args.get('turn'),args.get('version')
+                    if (not job or args.get('id')!=state['id'] or state['external'] or state['phase']!='reviewing'
+                        or type(turn) is not int or turn!=state.get('reviewTurn')
+                        or type(version) is not int or version!=state.get('reviewVersion') or queued_message()):
+                        raise ValueError('样稿或修改要求已更新，请刷新后确认。')
+                    proof_bytes(job,version)
+                    marker=job/'网页/确认交付.json'
+                    if marker.parent.resolve()!=marker.parent or marker.exists():
+                        raise ValueError('无法记录确认，请检查任务状态。')
+                    tmp=marker.with_suffix('.tmp')
+                    with tmp.open('x',encoding='utf8') as f:json.dump(dict(turn=turn,version=version),f)
+                    tmp.rename(marker)
+                    state.update(phase='confirming',message=f'正在核验并交付 v{version}。')
+                return self.send({'ok':True})
             if route=='api/open-folder':
                 with guard:
                     if args.get('id')!=state['id']:return self.send({'error':'作业已经切换，请重新点击。'},code=409)
@@ -376,7 +409,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send({'ok':True,'models':engine['list_models'](base,key)})
             if route=='api/stop':
                 with guard:
-                    if not job or state['external'] or args.get('id')!=state['id'] or state['phase'] not in active:raise ValueError('没有可由此窗口停止的当前作业。')
+                    if not job or state['external'] or args.get('id')!=state['id'] or state['phase'] not in ('preparing','running','reviewing'):raise ValueError('没有可由此窗口停止的当前作业。')
                     state.update(phase='stopping',message='正在停止，已发出的请求可能计费。')
                     threading.Thread(target=signal_stop,args=(job,),daemon=True).start()
                 return self.send({'ok':True})

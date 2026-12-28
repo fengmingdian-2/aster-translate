@@ -95,6 +95,7 @@ else{
   fd=openSync(log,'wx');
   const env={};for(const k of ['SystemRoot','WINDIR','LOCALAPPDATA','ProgramFiles','ProgramFiles(x86)','ComSpec','PATH','PATHEXT','SystemDrive','TEMP','TMP','USERPROFILE'])if(process.env[k])env[k]=process.env[k];
   for(const k of ['PIT_PYTHON','PIT_CHROME'])if(process.env[k])env[k]=process.env[k];
+  if(process.env.PIT_REVIEW_WAIT==='1')env.PIT_REVIEW_WAIT='1';
   env.PIT_ASSETS=assets;env.PIT_SESSION_ID=randomBytes(8).toString('hex');if(process.env.PIT_MODEL)env.PIT_MODEL=process.env.PIT_MODEL;
   record({event:'start',protocol,endpoint:path,session:env.PIT_SESSION_ID,source,job:references.job_id,resume:references.resume??(references.lastSave?{lastSave:references.lastSave,version:null}:null),sourceIndex:sha(index)});
   watch=launch(['观察器/peek.mjs','--watch'],root,env);

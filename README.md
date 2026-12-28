@@ -2,13 +2,19 @@
 
 **给翻译员一支笔和墨水。**
 
-简体中文 · [English](https://github.com/fengmingdian-2/aster-translate/blob/main/README.en.md) · [GitHub](https://github.com/fengmingdian-2/aster-translate) · [npm](https://www.npmjs.com/package/aster-translate) · Windows 试用版 `0.1.0-beta.1`
+简体中文 · [English](https://github.com/fengmingdian-2/aster-translate/blob/main/README.en.md) · [GitHub](https://github.com/fengmingdian-2/aster-translate) · [npm](https://www.npmjs.com/package/aster-translate) · Windows 试用版 `0.1.0-beta.2`
 
 Aster 把英文论文翻译成简体中文 PDF，尽量保留原来的分栏、图表和页码。你可以先约定术语，翻译到一半时提问，拿到样稿后再对照原文。遇到中断，可以从已保存的进度继续。
 
 [![Aster 翻译工作台：设置模型、选择 PDF、填写翻译要求和查看进度](https://cdn.jsdelivr.net/gh/fengmingdian-2/aster-translate@3b6c0c2f2e808659db7935ca79b2bc12659e06d4/docs/workbench.png)](docs/workbench.png)
 
 [在 GitHub 查看工作台原图](https://github.com/fengmingdian-2/aster-translate/blob/main/docs/workbench.png)
+
+## 这个版本有什么变化
+
+翻译员交稿后，工作台进入“等你复核”。可先下载样稿，核对后直接在原对话中要求修改，比较历版。等待时不请求模型，发送新消息可能计费。满意后点“确认交付并结束”，再保存最终文件。只下载样稿不会结束对话。
+
+翻译进度中可展开最近十轮缓存明细。输入与缓存读取按服务商回执统计，未报告与零命中分开显示。复用固定指令和工具的缓存键只在已适配的 Responses 配置下可选，其他配置沿用独立作业键。实际计费以服务商账单为准。
 
 ## 启动工作台
 
@@ -57,5 +63,7 @@ npx --yes aster-translate --doctor
 - 输出用于辅助阅读。请对照原文检查数字、单位、公式、密集表格、脚注和跨栏顺序。图中文字可能保留原样，译文另以页内图例、PDF 批注或清单提供。浏览器和打印件未必显示批注；「仅列清单」表示译文未写入 PDF。
 
 ## 许可与致谢
+
+由 fengmingdian-2 维护。感谢 Aster（Astra 6.3）为早期翻译工作台命名、设计工作流并参与原型开发。感谢参与测试和反馈的读者。
 
 Aster 翻译采用 [AGPL-3.0-only](https://github.com/fengmingdian-2/aster-translate/blob/main/LICENSE)。感谢 [OnePagent](https://github.com/sligter/OnePagent) 和 [Marked](https://github.com/markedjs/marked)。第三方组件保留各自的许可，详见[第三方声明](https://github.com/fengmingdian-2/aster-translate/blob/main/THIRD_PARTY_NOTICES.txt)。

@@ -23,10 +23,12 @@ function responsesBody(model, messages, tools, stream) {
     check(!waiting.size, '历史中缺少工具结果。');
     if (Array.isArray(content)) {
       input.push({ role, content: content.map(part => {
-        if (part.type === 'text') return { type: 'input_text', text: part.text };
+        const marker = part.prompt_cache_breakpoint?.mode === 'explicit'
+          ? {prompt_cache_breakpoint:{mode:'explicit'}} : {};
+        if (part.type === 'text') return { type: 'input_text', text: part.text, ...marker };
         const image = part.image_url;
         check(part.type === 'image_url' && /^data:image\/(png|jpeg|webp|gif);base64,/i.test(image?.url), '仅接受内嵌图片。');
-        return { type: 'input_image', image_url: image.url, detail: image.detail ?? 'auto' };
+        return { type: 'input_image', image_url: image.url, detail: image.detail ?? 'auto', ...marker };
       }) });
     } else if (content || !tool_calls?.length) {
       check(typeof content === 'string');
@@ -46,13 +48,28 @@ function responsesBody(model, messages, tools, stream) {
   return body;
 }
 
-function usage(result, data) {
+// Keep zero distinct from an absent metric. Some gateways split usage across SSE frames.
+export function mergeUsage(result, data) {
+  const valid = n => Number.isSafeInteger(n) && n >= 0;
+  const first = (...values) => values.find(valid);
   const counts = {
-    input: data?.input_tokens ?? data?.prompt_tokens,
-    output: data?.output_tokens ?? data?.completion_tokens,
-    cached: data?.input_tokens_details?.cached_tokens ?? data?.prompt_tokens_details?.cached_tokens ?? data?.cached_tokens
+    input: first(data?.input_tokens, data?.prompt_tokens),
+    output: first(data?.output_tokens, data?.completion_tokens),
+    total: first(data?.total_tokens),
+    cached: first(data?.input_tokens_details?.cached_tokens, data?.prompt_tokens_details?.cached_tokens,
+      data?.cached_tokens, data?.prompt_cache_hit_tokens),
+    written: first(data?.input_tokens_details?.cache_write_tokens, data?.prompt_tokens_details?.cache_write_tokens,
+      data?.cache_write_tokens)
   };
-  for (const [key, n] of Object.entries(counts)) if (Number.isSafeInteger(n) && n >= 0) result[key] = n;
+  for (const [key, n] of Object.entries(counts)) if (valid(n)) result[key] = n;
+}
+export function publicUsage(result) {
+  const {input,output,cached,written}=result;
+  if(input==null && output==null && cached==null && written==null && result.total==null)return null;
+  const details={cached_tokens:cached!=null && (input==null || cached<=input) ? cached : null};
+  if(written!=null)details.cache_write_tokens=written;
+  return {prompt_tokens:input??null,completion_tokens:output??null,
+    total_tokens:result.total??(input==null||output==null?null:input+output),prompt_tokens_details:details};
 }
 
 function responsesReader(result, plaintext, elapsed) {
@@ -109,7 +126,6 @@ function responsesReader(result, plaintext, elapsed) {
   }
   function complete(data, streamed) {
     check(object(data) && !data.error && (data.status === 'completed' || (streamed && !data.status)), '生成被截断或未正常结束。');
-    usage(result, data.usage);
     data.output?.forEach((item, output_index) => snapshot({ item, output_index:indexes.get(item.id)??output_index }, true));
     if (nonempty(data.output_text) && ![...items.values()].some(s => s.parts.size)) plaintext(data.output_text);
     for (const [, state] of [...items].sort(([a], [b]) => a - b)) {
@@ -124,7 +140,6 @@ function responsesReader(result, plaintext, elapsed) {
     switch (type) {
       case 'response.created':
       case 'response.metadata':
-        usage(result, data.usage ?? data.response?.usage ?? data.metadata?.usage ?? data.metadata);
         break;
       case 'response.output_item.added':
       case 'response.output_item.done':
@@ -154,6 +169,11 @@ return { event, complete };
 // Only the transport boundary speaks Responses. The original OnePagent loop stays unchanged.
 export function toResponses(chat) {
   const body=responsesBody(chat.model,chat.messages,chat.tools,true);
+  const opts=chat.prompt_cache_options;
+  if (opts && ['implicit','explicit'].includes(opts.mode)) {
+    body.prompt_cache_options={mode:opts.mode};
+    if (['30m','12h'].includes(opts.ttl)) body.prompt_cache_options.ttl=opts.ttl;
+  }
   if(typeof chat.tool_choice==='string'&&['auto','none','required'].includes(chat.tool_choice))body.tool_choice=chat.tool_choice;
   if(typeof chat.parallel_tool_calls==='boolean')body.parallel_tool_calls=chat.parallel_tool_calls;
   if(Number.isSafeInteger(chat.max_completion_tokens??chat.max_tokens))body.max_output_tokens=chat.max_completion_tokens??chat.max_tokens;
@@ -195,6 +215,12 @@ export function readResponses(raw,diagnostics={}){
   const final=finals[0].value.response??finals[0].value;
   if(final.status&&final.status!=='completed')fail('RESPONSE_INCOMPLETE');
   const result={calls:[]};let content='',done=false;
+  // A final output snapshot can omit counters reported earlier in the stream.
+  for(const {value,type} of events){
+    if(type==='response.metadata')mergeUsage(result,value.metadata?.usage??value.metadata);
+    mergeUsage(result,value.usage);
+    mergeUsage(result,value.response?.usage);
+  }
   const parser=responsesReader(result,t=>{content+=t},()=>0);
   // A complete provider snapshot is authoritative. Delta indexes may have been
   // renumbered by a proxy dropping non-public items; never append both copies.
@@ -215,6 +241,5 @@ export function readResponses(raw,diagnostics={}){
   check(done);
   return {done:true,content,finish_reason:result.finish,
     tool_calls:result.calls.map(c=>({id:c.id,type:'function',function:{name:c.name,arguments:JSON.stringify(c.args)}})),
-    usage:result.input==null&&result.output==null?null:{prompt_tokens:result.input??null,completion_tokens:result.output??null,
-      total_tokens:result.input==null||result.output==null?null:result.input+result.output,prompt_tokens_details:{cached_tokens:result.cached??null}}};
+    usage:publicUsage(result)};
 }

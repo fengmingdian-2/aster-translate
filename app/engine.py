@@ -98,14 +98,15 @@ def list_models(base,secret):
     reason={'HTTP_401':'密钥未通过认证','HTTP_403':'服务拒绝访问模型列表','HTTP_404':'此基址没有模型列表接口','HTTP_429':'请求受限','ECONNRESET':'连接被重置','ENOTFOUND':'域名解析失败','TIMEOUT':'服务超时','HTML':'返回的是网页而非模型列表','EMPTY':'没有可选模型','NOT_JSON':'响应不是有效 JSON','NO_LIST':'响应中没有模型列表','SERVICE_ERROR':'服务返回错误','TOO_LARGE':'列表超过 8 MiB'}.get(code,'无法读取模型列表')
     raise RuntimeError(f'{reason}（{code}）。可手填模型名。')
 
-def execute(source,key,root,notify,*,offline=False,protocol='responses',base,model,style='',previous=None,filename='',repeat_guard=False):
+def execute(source,key,root,notify,*,offline=False,protocol='responses',base,model,style='',previous=None,filename='',repeat_guard=False,cache_mode='auto',review_wait=False):
     if protocol not in PROTOCOLS:raise RuntimeError('请选择正确的请求接口。')
     if not isinstance(model,str) or not re.fullmatch(r'[A-Za-z0-9_.:/+-]{1,180}',model):raise RuntimeError('请填写模型标识。')
     base=normalize_base(base)
     py,node,env=runtimes();root.mkdir(parents=True,exist_ok=False);copy_engine(root)
     (root/'文档名.txt').write_text(filename or source.name,encoding='utf8')
     if style:(root/'风格.txt').write_text(style,encoding='utf8')
-    env.update(PIT_PROTOCOL=protocol,PIT_BASE=base,PIT_MODEL=model,PIT_REPEAT_GUARD='1' if repeat_guard else '0')
+    if review_wait:env['PIT_REVIEW_WAIT']='1'
+    env.update(PIT_CACHE_MODE='job' if cache_mode=='job' else 'auto',PIT_PROTOCOL=protocol,PIT_BASE=base,PIT_MODEL=model,PIT_REPEAT_GUARD='1' if repeat_guard else '0')
     if source.suffix.lower()!='.pdf' or not source.is_file():raise RuntimeError('请选择可读取的 PDF。')
     if source.stat().st_size>128*1024**2:raise RuntimeError('文件超过 128 MiB，请选择较小的论文。')
     shutil.copyfile(source,root/'作业/source.pdf')

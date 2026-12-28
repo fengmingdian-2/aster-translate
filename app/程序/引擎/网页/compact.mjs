@@ -34,6 +34,22 @@ export function progress(initial){
  }};
 }
 
+// Restore only our own checkpoint envelope. Keep the original user task in the
+// same position across compactions, with later guidance and facts AFTER it.
+export function restoreTask(messages,initial,task,snapshot){
+ if(!initial||!snapshot||!task||initial.role!=='user'||typeof initial.content!=='string'
+    ||!initial.content.includes(task)||messages[0]?.role!=='system')return false;
+ const summary=messages[1];
+ const expected='[Conversation Summary]\n'+snapshot+'\n\nPlease continue from where we left off.';
+ if(summary?.role!=='user'||summary.content!==expected)return false;
+ const marker='原始用户任务：\n'+task;
+ if(!snapshot.includes(marker))return false;
+ summary.content=expected.replace(marker,'原始任务见首条用户消息。');
+ if(messages[2]?.role==='user'&&messages[2].content===initial.content)messages.splice(2,1);
+ messages.splice(1,0,{...initial});
+ return true;
+}
+
 export function checkpoint({task,job,progress,completed,pending}){
  // Never echo the transcript or its hidden content. Only local, verified state is summarized.
  const waiting=completed.map(c=>({id:c.tool_call_id,tool:c.name,page:c.page,region:c.region_id,version:c.revision,ok:c.receipt.ok,hasImage:!!c.pixels}));

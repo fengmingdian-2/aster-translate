@@ -63,11 +63,13 @@ function project(r,source) {
         messages:messages.length, images, returns, assistant};
     }
     if (event === 'response') {
-      const u = r.usage;
+      const u = r.usage, p=r.affinity?.prefix;
       return {...base,...timing(r),done:r.done === false ? false : r.done === true ? true : null,
         content:text(r.content),calls:list(r.tool_calls).map(call),finish:text(r.finish_reason),
-        affinity:hex(r.affinity?.sessionHash),system:hex(r.affinity?.systemHash),fields:!!(r.affinity?.bodyKey&&r.affinity.sessionHeader&&r.affinity.clientHeader&&r.affinity.excludedAbsent),
+        affinity:hex(r.affinity?.sessionHash),cacheKey:hex(r.affinity?.keyHash),system:hex(r.affinity?.systemHash),fields:!!(r.affinity?.bodyKey&&r.affinity.sessionHeader&&r.affinity.clientHeader&&r.affinity.excludedAbsent),
+        prefix:p?{shared:p.shared===true,same:num(p.same),previous:num(p.previous),change:label(p.change)}:null,
         usage:{input:num(u?.prompt_tokens ?? u?.input_tokens),output:num(u?.completion_tokens ?? u?.output_tokens),
+          written:num(u?.prompt_tokens_details?.cache_write_tokens),
           total:num(u?.total_tokens),cached:num(u?.prompt_tokens_details?.cached_tokens ?? u?.input_tokens_details?.cached_tokens)},
         error:r.error ? label(r.error?.code ?? r.error) : null};
     }
@@ -163,11 +165,11 @@ export class Monitor {
     const notes=[...this.anomalies];
     for (const t of this.tails) if (t.parts.length) notes.push(`${t.source} 残行待核`);
     const known=responses.filter(r=>r.usage.cached!==null),knownInput=known.reduce((s,r)=>s+(r.usage.input??0),0);
-    const stable=responses.length>0&&responses.every(r=>r.fields&&r.affinity&&r.affinity===responses[0].affinity);
+    const stable=responses.length>0&&responses.every(r=>r.fields&&r.affinity&&r.affinity===responses[0].affinity&&r.cacheKey===responses[0].cacheKey);
     const images=events.filter(e=>e.source==='relay'&&e.event==='request').flatMap(e=>e.images.map(i=>i.origin).filter(Boolean));
     const pages=k=>[...new Set(images.filter(i=>i.kind===k&&i.page).map(i=>i.page))].sort((a,b)=>a-b).join(',')||'—';
-    const out=[`Aster · 只读观察  |  中继请求 ${requests.length} 圈 · 响应 ${responses.length} · 网页回执 ${events.filter(e=>e.event==='tool_result').length}`,
-      `缓存标识：${stable?'三字段同值，跨圈稳定':'尚未确认'} ｜供应商报告 ${known.length}/${responses.length} 圈 ｜已报圈次缓存输入占比 ${knownInput?(totals.cached*100/knownInput).toFixed(1)+'%':'未知'} ｜系统前缀版本 ${new Set(responses.map(r=>r.system).filter(Boolean)).size}`,
+    const out=[`Aster Translate · 只读观察  |  中继请求 ${requests.length} 圈 · 响应 ${responses.length} · 网页回执 ${events.filter(e=>e.event==='tool_result').length}`,
+      `缓存标识：${stable?'会话与缓存键均稳定':'尚未确认'} ｜供应商报告 ${known.length}/${responses.length} 圈 ｜已报圈次缓存输入占比 ${knownInput?(totals.cached*100/knownInput).toFixed(1)+'%':'未知'} ｜系统前缀版本 ${new Set(responses.map(r=>r.system).filter(Boolean)).size}`,
       `已入包图像（不等于读懂）：原页 ${pages('source')} ｜预览 ${pages('preview')} ｜局部 ${images.filter(i=>i.kind==='region').length} 张`,
       `已报 token：输入 ${totals.input} · 输出 ${totals.output} · 缓存 ${totals.cached} · 用量不全或无响应 ${unknown+Math.max(0,requests.length-responses.length)} 圈`,
       `中继：${this.relay?`结束 exit=${this.relay.exit??'?'} failed=${this.relay.failed??'?'}`:'未见 end'} ｜ 网页：${this.web?`结束 ${this.web.status||'未知'}`:'未见 end'}${closed?' ｜ 观察已封存':''}`];
@@ -191,7 +193,8 @@ export class Monitor {
       }).join('，'));
       if (resp) {
         const u=resp.usage;
-        out.push(`用量：输入 ${u.input??'?'} / 输出 ${u.output??'?'} / 总计 ${u.total??'?'} / 缓存 ${u.cached??'?'}`);
+        out.push(`用量：输入 ${u.input??'?'} / 输出 ${u.output??'?'} / 总计 ${u.total??'?'} / 缓存读取 ${u.cached??'?'} / 写入 ${u.written??'?'}`);
+        if(resp.prefix)out.push(`请求开头：与上轮前 ${resp.prefix.same}/${resp.prefix.previous} 项相同，${resp.prefix.change}，缓存键按${resp.prefix.shared?'固定指令与工具':'单个任务'}生成`);
         out.push('公开发言：'+(resp.content?short(resp.content,full):'（无）'));
         if (resp.error) out.push('响应异常：'+resp.error);
       }
